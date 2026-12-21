@@ -39,6 +39,11 @@ działają offline. „Usuń pobrane” kasuje dane mapowe (przeszkody użytkown
 - **Elektryka:** string = szereg grup diod; MPPT wybiera prąd maksymalizujący moc, grupy o mniejszym natężeniu są
   bocznikowane (cień częściowy nie wyłącza całego stringu). Rozproszone światło zmniejszane współczynnikiem
   widoczności nieba z profilu horyzontu.
+- **Pogoda a straty energii.** Ekran zacienienia przelicza straty po zmianie prognozy. Model korzysta z danych
+  o promieniowaniu co 15 minut, także przy luce w danych godzinnych. Gdy brakuje kwadransa, używa danych godzinnych,
+  następnie średnich klimatycznych, a w ostateczności modelu bezchmurnego nieba. Zachmurzenie zmienia straty
+  energii, ale geometria cienia pozostaje taka sama. Zestawienie roczne korzysta ze średnich klimatycznych lub
+  modelu bezchmurnego nieba, żeby pojedynczy dzień z prognozy nie decydował o wyniku za cały miesiąc.
 - **Wyniki:** profil horyzontu 360°, cień bieżący i dla dowolnej godziny (mapa + siatka paneli), zdarzenia cienia
   (początek, koniec, czas, przeszkoda, panele, % powierzchni, strata energii), dzień / miesiąc / rok, strata energii,
   produkcja bez i z zacienieniem.

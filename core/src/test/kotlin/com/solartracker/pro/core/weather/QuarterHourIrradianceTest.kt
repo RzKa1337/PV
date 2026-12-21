@@ -93,4 +93,23 @@ class QuarterHourIrradianceTest {
         assertTrue(OpenMeteo.forecastUrl(loc).contains("minutely_15="))
         assertFalse(OpenMeteo.forecastUrl(loc, quarterHours = false).contains("minutely_15"))
     }
+
+    @Test
+    fun quarterSurvivesMissingHourlyRadiation() {
+        val end = start.plus(Duration.ofHours(11))
+        val t = end.minusSeconds(450)
+        val q = quarter(end, 0.1)
+        val missing = hour(end).copy(ghi = null, dni = null, dhi = null)
+        for (grid in listOf(emptyList(), listOf(missing))) {
+            val forecast = WeatherForecast(grid, start, quarters = listOf(q))
+            val model = WeatherAwareIrradianceModel(loc, forecast)
+            assertEquals(q.startTime, forecast.coversFrom)
+            assertEquals(end, forecast.coversUntil)
+            assertEquals(WeatherSource.FORECAST, model.sourceAt(t))
+            assertEquals(WeatherSource.CLEAR_SKY, model.sourceAt(q.startTime))
+            val reference = WeatherAwareIrradianceModel(loc, WeatherForecast(hours, start, quarters = listOf(q)))
+            assertEquals(ghi(reference, t), ghi(model, t), 1e-6)
+            assertTrue(ghi(model, t) < ghi(WeatherAwareIrradianceModel(loc), t) * 0.6)
+        }
+    }
 }

@@ -78,7 +78,16 @@ fun HttpClient.getFollowingRedirects(url: String, headers: Map<String, String>, 
     repeat(maxRedirects + 1) {
         val sameHost = URI(current).host.equals(originalHost, ignoreCase = true)
         val requestHeaders = if (sameHost) headers else headers.filterKeys { !it.equals("Authorization", ignoreCase = true) }
-        val response = get(current, requestHeaders)
+        var response = get(current, requestHeaders)
+        // Public releases remain readable when a previously saved token expires.
+        if (response.code == 401 && requestHeaders.keys.any { it.equals("Authorization", true) }) {
+            response.close()
+            response = get(current, requestHeaders.filterKeys { !it.equals("Authorization", true) })
+            if (response.code == 404 || response.code == 401) {
+                response.close()
+                throw UpdateException("GitHub odrzucił token (HTTP 401). Sprawdź repozytorium i dostęp do niego.")
+            }
+        }
         if (response.code in 300..399) {
             val location = response.header("Location")
             response.close()

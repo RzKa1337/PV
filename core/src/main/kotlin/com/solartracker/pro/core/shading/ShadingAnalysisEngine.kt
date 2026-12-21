@@ -118,7 +118,7 @@ class ShadingAnalysisEngine(
         val dx = dir.east / horizontal
         val dy = dir.north / horizontal
         val tanEl = tan(Math.toRadians(el))
-        val candidates = site.usableObstacles.filter { couldShade(it, az, el) }
+        val candidates = bounds.filter { it.couldShade(dx, dy, tanEl) }.map { it.obstacle }
         val blocking = mutableSetOf<String>()
 
         val pointShade = site.samplePoints.map { p ->
@@ -176,12 +176,38 @@ class ShadingAnalysisEngine(
         return (best / (unshadedLevel * levels.size)).coerceIn(0.0, 1.0)
     }
 
-    private fun couldShade(g: ObstacleGeometry, az: Double, el: Double): Boolean {
-        // Angles are computed from the array centre; near obstacles look different from each panel,
-        // so they are always tested exactly.
-        if (g.distanceM < NEAR_M) return true
-        if (g.topElevationAngleDeg + ANGLE_MARGIN_DEG < el) return false
-        return azimuthWithin(az, g.azimuthFromDeg, g.azimuthToDeg, ANGLE_MARGIN_DEG)
+    // Bound all possible horizontal displacements from a panel sample to the obstacle.
+    // The projected box must intersect the forward ray before it climbs above the roof.
+    private class Bounds(val obstacle: ObstacleGeometry, val x: Double, val y: Double,
+                         val halfX: Double, val halfY: Double, val height: Double) {
+        fun couldShade(dx: Double, dy: Double, slope: Double): Boolean {
+            val across = kotlin.math.abs(x * dy - y * dx)
+            if (across > halfX * kotlin.math.abs(dy) + halfY * kotlin.math.abs(dx)) return false
+            val along = x * dx + y * dy
+            val extent = halfX * kotlin.math.abs(dx) + halfY * kotlin.math.abs(dy)
+            return along + extent >= 0 && max(0.0, along - extent) * slope < height
+        }
+    }
+
+    private val bounds = with(site.samplePoints) {
+        val west = minOf { it.east }
+        val east = maxOf { it.east }
+        val south = minOf { it.north }
+        val north = maxOf { it.north }
+        val low = minOf { it.up }
+        site.usableObstacles.map { g ->
+            val shape = g.local
+            val points = when (shape) {
+                is LocalShape.Prism -> shape.footprint
+                is LocalShape.Cylinder -> listOf(shape.centre)
+            }
+            val r = (shape as? LocalShape.Cylinder)?.radiusM ?: 0.0
+            val x0 = points.minOf { it.east } - r - east
+            val x1 = points.maxOf { it.east } + r - west
+            val y0 = points.minOf { it.north } - r - north
+            val y1 = points.maxOf { it.north } + r - south
+            Bounds(g, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, shape.topM - low)
+        }
     }
 
     /** null = no intersection in plan view; true = ray passes through the obstacle volume. */
@@ -263,8 +289,6 @@ class ShadingAnalysisEngine(
     }
 
     companion object {
-        const val ANGLE_MARGIN_DEG = 3.0
-        const val NEAR_M = 30.0
 
         /** True when [az] lies in the clockwise range [from, to] (which may wrap over north) ± [margin]. */
         fun azimuthWithin(az: Double, from: Double, to: Double, margin: Double = 0.0): Boolean {

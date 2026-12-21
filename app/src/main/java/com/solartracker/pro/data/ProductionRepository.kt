@@ -39,9 +39,13 @@ class ProductionRepository(
     suspend fun save(entries: List<ManualProductionEntry>): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             // Write next to the file and rename, so a crash never leaves half a list.
-            val tmp = File(dir, "entries.tmp")
-            tmp.writeText(ManualProductionCodec.encode(entries))
-            if (!tmp.renameTo(entriesFile)) throw java.io.IOException("rename failed")
+            val tmp = File.createTempFile("entries-", ".tmp", dir)
+            try {
+                tmp.writeText(ManualProductionCodec.encode(entries))
+                if (!tmp.renameTo(entriesFile)) throw java.io.IOException("rename failed")
+            } finally {
+                tmp.delete()
+            }
         }.isSuccess
     }
 

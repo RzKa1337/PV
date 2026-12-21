@@ -29,7 +29,14 @@ class ManualProductionTest {
     private fun day(d: Int, kwh: Double) = ManualProductionEntry(LocalDate.of(2026, 10, d), LocalDate.of(2026, 10, d), kwh)
     private fun period(from: Int, to: Int, kwh: Double) = ManualProductionEntry(LocalDate.of(2026, 10, from), LocalDate.of(2026, 10, to), kwh)
 
-    // ---------------------------------------------------------------- validation
+    @Test
+    fun oversizedPeriodCannotWrapToOneDay() {
+        val end = today.minusDays(1)
+        val entry = ManualProductionEntry(end.minusDays(1L shl 32), end, 1.0)
+        assertEquals(ManualEntryProblem.TOO_LONG, ManualProduction.validate(entry, today, emptyList(), null))
+        assertTrue(ManualProductionCodec.decode(ManualProductionCodec.encode(listOf(entry))).isEmpty())
+    }
+
 
     @Test
     fun validate_acceptsFinishedDaysAndPeriods() {
@@ -60,8 +67,8 @@ class ManualProductionTest {
     @Test
     fun parseDate_acceptsIsoAndDayFirst() {
         val d = LocalDate.of(2026, 10, 5)
-        for (text in listOf("2026-10-05", " 2026-10-05 ", "5.10.2026", "05.10.2026", "05/10/2026")) assertEquals(text, d, ManualProduction.parseDate(text))
-        for (text in listOf("", "wczoraj", "2026-13-01", "31.02.2026", "5.10.26", "10-05-2026", "2026/10/05")) assertNull(text, ManualProduction.parseDate(text))
+        for (text in listOf("2026-10-05", " 2026-10-05 ", "5.10.2026", "05.10.2026", "05/10/2026", "5.10.2026 r.", "05.10.2026r.")) assertEquals(text, d, ManualProduction.parseDate(text))
+        for (text in listOf("", "wczoraj", "2026-13-01", "31.02.2026", "5.10.26", "10-05-2026", "2026/10/05", "31.02.2026 r.", "-12345678-01-01")) assertNull(text, ManualProduction.parseDate(text))
     }
 
     @Test

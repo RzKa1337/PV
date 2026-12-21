@@ -72,6 +72,24 @@ internal fun ProductionTool(settings: AppSettings) {
     var entries by remember { mutableStateOf<List<ManualProductionEntry>?>(null) }
     var result by remember { mutableStateOf<ProductionResult?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    fun save(updated: List<ManualProductionEntry>, onSaved: () -> Unit = {}) {
+        if (saving) return
+        saving = true
+        scope.launch {
+            try {
+                if (repository.save(updated)) {
+                    entries = updated
+                    error = null
+                    onSaved()
+                } else {
+                    error = R.string.mp_save_error
+                }
+            } finally {
+                saving = false
+            }
+        }
+    }
     val system = settings.system
 
     LaunchedEffect(Unit) { entries = repository.entries() }
@@ -102,7 +120,7 @@ internal fun ProductionTool(settings: AppSettings) {
         Num(stringResource(R.string.mp_energy), energy, { energy = it }, Modifier.fillMaxWidth().testTag("mp_energy"))
         error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("mp_error")) }
         Button(
-            enabled = entries != null,
+            enabled = entries != null && !saving,
             onClick = {
                 val a = ManualProduction.parseDate(from)
                 val b = ManualProduction.parseDate(to)
@@ -122,9 +140,8 @@ internal fun ProductionTool(settings: AppSettings) {
                             ManualEntryProblem.IMPLAUSIBLE -> R.string.mp_err_implausible
                             null -> {
                                 val updated = ManualProduction.add(existing, entry)
-                                entries = updated
-                                energy = ""
-                                scope.launch { repository.save(updated) }
+                                val submitted = energy
+                                save(updated) { if (energy == submitted) energy = "" }
                                 null
                             }
                         }
@@ -172,10 +189,9 @@ internal fun ProductionTool(settings: AppSettings) {
             EstimateBadge(text = stringResource(R.string.badge_user_reading))
             c.rows.forEachIndexed { i, row ->
                 if (i > 0) HorizontalDivider()
-                EntryRow(row) {
+                EntryRow(row, enabled = !saving && row.entry in list.orEmpty()) {
                     val updated = list.orEmpty() - row.entry
-                    entries = updated
-                    scope.launch { repository.save(updated) }
+                    save(updated)
                 }
             }
         }
@@ -189,7 +205,7 @@ private fun DateField(label: String, value: String, onChange: (String) -> Unit, 
 }
 
 @Composable
-private fun EntryRow(row: EntryComparison, onDelete: () -> Unit) {
+private fun EntryRow(row: EntryComparison, enabled: Boolean, onDelete: () -> Unit) {
     val e = row.entry
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -211,6 +227,6 @@ private fun EntryRow(row: EntryComparison, onDelete: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        TextButton(onClick = onDelete) { Text(stringResource(R.string.mp_delete)) }
+        TextButton(onClick = onDelete, enabled = enabled) { Text(stringResource(R.string.mp_delete)) }
     }
 }

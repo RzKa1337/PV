@@ -48,18 +48,23 @@ class WeatherAwareIrradianceModel(
     fun hourAt(instant: Instant): HourlyWeather? = forecast?.at(instant)
 
     fun sourceAt(instant: Instant): WeatherSource = when {
-        forecast?.at(instant)?.hasIrradiance == true -> WeatherSource.FORECAST
+        usesQuarterHour(instant) || forecast?.at(instant)?.hasIrradiance == true -> WeatherSource.FORECAST
         climate != null -> WeatherSource.CLIMATE
         else -> WeatherSource.CLEAR_SKY
     }
 
     override fun irradiance(position: SolarPosition, instant: Instant): Irradiance {
         val hour = forecast?.at(instant)
-        if (hour != null && hour.hasIrradiance) {
+        val quarter = forecast?.quarterAt(instant)?.interval()
+        val interval = quarter ?: hour?.interval()
+        if (interval != null) {
             val temperature = interpolate(instant) { it.temperatureC }
             val wind = interpolate(instant) { it.windSpeedMs }
             if (!position.isAboveHorizon) return Irradiance(0.0, 0.0, temperature, wind)
-            return irradianceIn(hour, position, instant).copy(ambientTemperatureC = temperature, windMs = wind)
+            val radiation = intraInterval(interval, { t ->
+                if (quarter != null) forecast?.quarterAt(t)?.interval() else forecast?.at(t)?.interval()
+            }, position, instant)
+            return radiation.copy(ambientTemperatureC = temperature, windMs = wind)
         }
         val clear = clearSky.irradiance(position, instant)
         val c = climate ?: return clear
@@ -125,14 +130,6 @@ class WeatherAwareIrradianceModel(
         val cosZ = kotlin.math.cos(Math.toRadians(position.zenithDeg))
         val dni = if (cosZ > MIN_COS_ZENITH) ((ghi - dhi) / cosZ).coerceIn(0.0, ClearSkyModel.extraterrestrialIrradiance(instant)) else 0.0
         return Irradiance(dni, dhi)
-    }
-
-    /** 15-minute interval when the forecast has one for [instant], otherwise the hourly one. */
-    private fun irradianceIn(hour: HourlyWeather, position: SolarPosition, instant: Instant): Irradiance {
-        val f = forecast!!
-        f.quarterAt(instant)?.interval()?.let { q -> return intraInterval(q, { t -> f.quarterAt(t)?.interval() }, position, instant) }
-        val h = hour.interval() ?: return Irradiance(hour.dni!!, hour.dhi!!)
-        return intraInterval(h, { t -> f.at(t)?.interval() }, position, instant)
     }
 
     /** True when 15-minute irradiance is used at [instant]. */

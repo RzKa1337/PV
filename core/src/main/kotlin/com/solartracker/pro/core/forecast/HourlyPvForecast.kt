@@ -352,7 +352,7 @@ class HourlyPvForecastEngine(
             if (clouds != null && clouds in 20.0..80.0) f += "zmienne zachmurzenie (${clouds.roundToInt()}%)" to 0.75
         }
         if (daylight.isNotEmpty()) {
-            val complete = daylight.count { it.weather?.hasIrradiance == true }.toDouble() / daylight.size
+            val complete = daylight.count { sourceAt(it.start.plus(Duration.ofMinutes(30))) == WeatherSource.FORECAST }.toDouble() / daylight.size
             if (complete < 1.0) f += "kompletność danych ${(complete * 100).roundToInt()}%" to complete.coerceAtLeast(0.2)
             val model = daylight.map { it.modelConfidence }.average()
             f += "model PV (kalibracja, zacienienie) ${(model * 100).roundToInt()}%" to (model / 0.8).coerceIn(0.3, 1.0)

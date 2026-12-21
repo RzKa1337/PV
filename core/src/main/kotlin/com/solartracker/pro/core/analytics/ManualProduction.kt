@@ -49,18 +49,19 @@ object ManualProduction {
         !entry.kwh.isFinite() || entry.kwh < 0 -> ManualEntryProblem.INVALID_ENERGY
         entry.to.isBefore(entry.from) -> ManualEntryProblem.END_BEFORE_START
         !entry.to.isBefore(today) -> ManualEntryProblem.NOT_FINISHED
-        entry.days > MAX_DAYS -> ManualEntryProblem.TOO_LONG
+        ChronoUnit.DAYS.between(entry.from, entry.to) >= MAX_DAYS -> ManualEntryProblem.TOO_LONG
         existing.any { overlaps(it, entry) } -> ManualEntryProblem.OVERLAP
         peakPowerKw != null && peakPowerKw > 0 && entry.kwh > peakPowerKw * entry.days * MAX_KWH_PER_KWP_DAY -> ManualEntryProblem.IMPLAUSIBLE
         else -> null
     }
 
-    private val DAY_FIRST = Regex("""(\d{1,2})[./](\d{1,2})[./](\d{4})""")
+    private val ISO_DATE = Regex("""\d{4}-\d{2}-\d{2}""")
+    private val DAY_FIRST = Regex("""(\d{1,2})[./](\d{1,2})[./](\d{4})(?:\s*r\.)?""")
 
-    /** A date as people type it: ISO `2026-10-05` or day-first `5.10.2026` / `05/10/2026`; null when it is not a date. */
+    /** A date as people type it: ISO `2026-10-05` or day-first `5.10.2026` / `05/10/2026` / `5.10.2026 r.`; null when it is not a date. */
     fun parseDate(text: String): LocalDate? {
         val t = text.trim()
-        runCatching { return LocalDate.parse(t) }
+        if (t.matches(ISO_DATE)) return runCatching { LocalDate.parse(t) }.getOrNull()
         val m = DAY_FIRST.matchEntire(t) ?: return null
         return runCatching { LocalDate.of(m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt()) }.getOrNull()
     }
@@ -81,7 +82,7 @@ object ManualProductionCodec {
             val parts = line.trim().split(';')
             if (parts.size != 3) continue
             val entry = runCatching { ManualProductionEntry(LocalDate.parse(parts[0]), LocalDate.parse(parts[1]), parts[2].toDouble()) }.getOrNull() ?: continue
-            if (!entry.kwh.isFinite() || entry.kwh < 0 || entry.to.isBefore(entry.from) || entry.days > ManualProduction.MAX_DAYS) continue
+            if (!entry.kwh.isFinite() || entry.kwh < 0 || entry.to.isBefore(entry.from) || ChronoUnit.DAYS.between(entry.from, entry.to) >= ManualProduction.MAX_DAYS) continue
             if (out.any { ManualProduction.overlaps(it, entry) }) continue
             out += entry
         }

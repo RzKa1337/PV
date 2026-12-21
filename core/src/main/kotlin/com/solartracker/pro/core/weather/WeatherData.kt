@@ -101,8 +101,14 @@ class WeatherForecast(
         return null
     }
 
-    val coversFrom: Instant? get() = hours.firstOrNull { it.hasIrradiance }?.startTime
-    val coversUntil: Instant? get() = hours.lastOrNull { it.hasIrradiance }?.endTime
+    val coversFrom: Instant? = listOfNotNull(
+        this.hours.firstOrNull { it.hasIrradiance }?.startTime,
+        this.quarters.firstOrNull { it.hasIrradiance }?.startTime,
+    ).minOrNull()
+    val coversUntil: Instant? = listOfNotNull(
+        this.hours.lastOrNull { it.hasIrradiance }?.endTime,
+        this.quarters.lastOrNull { it.hasIrradiance }?.endTime,
+    ).maxOrNull()
 
     /** The hour whose interval (start, end] contains [instant], or null. */
     fun at(instant: Instant): HourlyWeather? {

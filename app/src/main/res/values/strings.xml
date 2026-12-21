@@ -709,6 +709,7 @@
     <string name="mp_to">Do (RRRR-MM-DD)</string>
     <string name="mp_energy">Energia [kWh]</string>
     <string name="mp_add">Dodaj odczyt</string>
+    <string name="mp_save_error">Nie udało się zapisać zmiany. Spróbuj ponownie.</string>
     <string name="mp_delete">Usuń</string>
     <string name="mp_err_date">Podaj daty w formacie RRRR-MM-DD albo DD.MM.RRRR.</string>
     <string name="mp_err_energy">Podaj energię w kWh (liczba nieujemna).</string>

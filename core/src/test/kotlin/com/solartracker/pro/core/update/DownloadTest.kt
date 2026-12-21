@@ -111,6 +111,33 @@ class DownloadTest {
     private val config = UpdateConfig(token = "good-token")
 
     @Test
+    fun expiredTokenRetriesPublicAssetsAnonymouslyAndKeepsRange() {
+        val calls = CopyOnWriteArrayList<String>()
+        server.createContext("/public") { ex ->
+            val auth = ex.requestHeaders.getFirst("Authorization")
+            calls.add("$auth ${ex.requestHeaders.getFirst("Range")}")
+            if (auth != null) ex.reply(401, ByteArray(0)) else ex.reply(206, byteArrayOf(42))
+        }
+        val headers = mapOf("Authorization" to "Bearer expired", "Range" to "bytes=1-")
+        UrlConnectionHttpClient().getFollowingRedirects("$base/public", headers).use {
+            assertEquals(206, it.code)
+            assertEquals(42, it.body.read())
+        }
+        assertEquals(listOf("Bearer expired bytes=1-", "null bytes=1-"), calls)
+    }
+
+    @Test
+    fun privateReleaseStillReportsRejectedToken() {
+        server.createContext("/private") { ex ->
+            ex.reply(if (ex.requestHeaders.getFirst("Authorization") == null) 404 else 401, ByteArray(0))
+        }
+        val error = runCatching {
+            UrlConnectionHttpClient().getFollowingRedirects("$base/private", mapOf("Authorization" to "Bearer expired")).close()
+        }.exceptionOrNull()
+        assertTrue(error is UpdateException && error.message.orEmpty().contains("401"))
+    }
+
+    @Test
     fun download_resumesWithRangeAfterBrokenConnections() {
         failuresLeft.set(2)
         val progress = mutableListOf<DownloadProgress>()

@@ -1,6 +1,10 @@
 package com.solartracker.pro.core.shading
 
 import com.solartracker.pro.core.pv.PvSystem
+import com.solartracker.pro.core.pv.PvEstimator
+import com.solartracker.pro.core.weather.HourlyWeather
+import com.solartracker.pro.core.weather.WeatherAwareIrradianceModel
+import com.solartracker.pro.core.weather.WeatherForecast
 import com.solartracker.pro.core.quality.DataKind
 import com.solartracker.pro.core.solar.GeoLocation
 import com.solartracker.pro.core.solar.SolarCalculator
@@ -32,6 +36,34 @@ class ShadingTest {
     )
     private fun site(obstacles: List<Obstacle>, terrain: TerrainSamples? = null, arr: PvArrayGeometry = array) =
         ShadingSite(warsaw, LocationAccuracy.MAP_POINT, true, arr, obstacles, terrain, buildingDataLoaded = true)
+
+    @Test
+    fun diffuseSkyKeepsShadowGeometryButReducesEnergyLoss() {
+        val t = Instant.parse("2026-03-20T10:30:00Z")
+        val site = site(listOf(building("wall", 0.0, -12.0, 20.0)))
+        val hour = HourlyWeather(t.plusSeconds(1800), 100.0, 0.0, 100.0, 10.0, 100.0)
+        val cloudy = WeatherAwareIrradianceModel(warsaw, WeatherForecast(listOf(hour), t))
+        val clear = ShadingAnalysisEngine(site).snapshot(system, t)
+        val shade = ShadingAnalysisEngine(site, PvEstimator(cloudy)).snapshot(system, t)
+        assertTrue(clear.shadedAreaFraction > 0.9)
+        assertEquals(clear.panelShadedFraction, shade.panelShadedFraction)
+        assertTrue(shade.unshadedKw > 0.0)
+        assertTrue(shade.lossKw < clear.lossKw)
+    }
+
+    @Test
+    fun distantObstacleCanShadeOnlyTheEdgeOfAWideArray() {
+        val wide = array.copy(columns = 30)
+        val t = Instant.parse("2026-12-21T10:35:00Z")
+        val az = Math.toRadians(SolarCalculator.position(warsaw, t).azimuthDeg)
+        val edge = wide.samplePoints().maxBy { it.east }
+        val tower = building("tower", edge.east + 50 * kotlin.math.sin(az),
+            edge.north + 50 * kotlin.math.cos(az), 25.0, 3.0, 3.0)
+        val shade = ShadingAnalysisEngine(site(listOf(tower), arr = wide)).snapshot(system, t)
+        assertTrue(shade.panelShadedFraction[edge.panel] > 0.0)
+        assertEquals(0.0, shade.panelShadedFraction[15], 0.0)
+        assertEquals(listOf("tower"), shade.blockingObstacleIds)
+    }
 
     @Test
     fun localFrameRoundTripAndAzimuth() {

@@ -456,9 +456,12 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Rebuild the shading model when its inputs change.
         viewModelScope.launch {
-            combine(settings, siteConfig, mapData) { s, site, map -> Triple(s, site, map) }
+            combine(settings, siteConfig, mapData, _weather) { s, site, map, weather -> Triple(s, site, map) to weather }
                 .distinctUntilChanged()
-                .collectLatest { (s, site, map) -> if (s != null && site != null && map != null) rebuildShading(s, site, map) }
+                .collectLatest { (inputs, weather) ->
+                    val (s, site, map) = inputs
+                    if (s != null && site != null && map != null) rebuildShading(s, site, map, weather)
+                }
         }
         // Restart monitoring when the inverter configuration changes.
         viewModelScope.launch { inverterConfig.collect { if (monitoring) restartMonitoring() } }
@@ -1459,7 +1462,9 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
         if (json) HistoryExport.json(rows, totals, now, BuildConfig.VERSION_NAME) else HistoryExport.samplesCsv(rows)
     }
 
-    private suspend fun rebuildShading(s: AppSettings, site: SiteConfig, map: MapDataCache) {
+    private suspend fun rebuildShading(
+        s: AppSettings, site: SiteConfig, map: MapDataCache, weather: Pair<WeatherForecast?, MonthlyClimate?>,
+    ) {
         if (!site.locationConfirmed) {
             _shading.value = ShadingState(reason = "Potwierdź lokalizację instalacji, aby obliczyć zacienienie")
             return
@@ -1478,7 +1483,11 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
             )
             val obstacles = ObstacleMerger.merge(if (nearCache) map.automatic else emptyList(), map.user)
             val shadingSite = ShadingSite(s.location, site.locationAccuracy, true, geometry, obstacles, map.terrain.takeIf { nearCache }, map.loaded && nearCache)
-            val engine = ShadingAnalysisEngine(shadingSite)
+            val radiation = WeatherAwareIrradianceModel(s.location, weather.first, weather.second)
+            val engine = ShadingAnalysisEngine(shadingSite, PvEstimator(radiation))
+            // A passing cloud on a sampled day must not stand in for an entire month.
+            val typical = WeatherAwareIrradianceModel(s.location, climate = weather.second)
+            val annual = ShadingForecastService(ShadingAnalysisEngine(shadingSite, PvEstimator(typical)), s.system, zone)
             val service = ShadingForecastService(engine, s.system, zone)
             val now = Instant.now()
             val today = now.atZone(zone).toLocalDate()
@@ -1486,7 +1495,7 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
             ShadingState(
                 ready = true, engine = engine, current = service.current(now), today = day, todayEvents = events,
                 tomorrow = engine.day(s.system, today.plusDays(1), zone), next = service.nextEvent(now),
-                year = service.year(today.year), confidence = engine.confidence(), computing = false,
+                year = annual.year(today.year), confidence = engine.confidence(), computing = false,
                 reason = if (!nearCache) "Brak danych mapowych dla tej lokalizacji – pobierz budynki i teren" else null,
             )
         }

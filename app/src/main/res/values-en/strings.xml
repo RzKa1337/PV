@@ -708,6 +708,7 @@
     <string name="mp_to">To (YYYY-MM-DD)</string>
     <string name="mp_energy">Energy [kWh]</string>
     <string name="mp_add">Add reading</string>
+    <string name="mp_save_error">Could not save the change. Please try again.</string>
     <string name="mp_delete">Delete</string>
     <string name="mp_err_date">Enter dates as YYYY-MM-DD or DD.MM.YYYY.</string>
     <string name="mp_err_energy">Enter the energy in kWh (a non-negative number).</string>
