@@ -233,25 +233,9 @@ private fun SunHeader(clock: String, date: String, sun: LiveSunUi) {
 @Composable
 private fun PowerCard(pv: LivePvUi, isDay: Boolean, weatherAge: String?, weatherStale: Boolean) {
     SectionCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (pv.measuredPowerKw != null) stringResource(R.string.live_pv_power) else stringResource(R.string.live_pv_estimated),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            EstimateBadge(text = "MODEL")
-        }
-        if (pv.measuredPowerKw != null) {
-            Text(stringResource(R.string.live_real_power, Format.kw(pv.measuredPowerKw)), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text(stringResource(R.string.live_model_power, Format.kw(pv.modeledPowerKw)), style = MaterialTheme.typography.titleMedium)
-        } else {
-            Text(
-                if (isDay) Format.kw(pv.modeledPowerKw) else "0 W",
-                fontSize = 40.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.testTag(LiveTags.POWER),
-            )
+        Column(Modifier.fillMaxWidth().background(powerBackground, androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PowerReadout(if (isDay) pv.modeledPowerKw else 0.0, pv.measuredPowerKw, pv.peakPowerKw, Modifier.testTag(LiveTags.POWER))
         }
         Text(
             stringResource(R.string.live_poa, Format.decimal(pv.poa, 0)),

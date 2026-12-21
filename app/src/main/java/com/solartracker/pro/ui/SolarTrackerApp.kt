@@ -222,7 +222,8 @@ fun SolarTrackerApp(viewModel: MainViewModel, openSettingsRequest: Int = 0) {
                             val state by viewModel.dashboard.collectAsStateWithLifecycle()
                             val weather by viewModel.weather.collectAsStateWithLifecycle()
                             val energyVm: EnergyCenterViewModel = viewModel()
-                            DashboardScreen(state, viewModel::refreshWeather, contentModifier) { EnergyOverview(energyVm, weather) }
+                            val live by energyVm.live.collectAsStateWithLifecycle()
+                            DashboardScreen(state, viewModel::refreshWeather, contentModifier, live.measuredPvKw) { EnergyOverview(energyVm, weather) }
                         }
                         Tab.LIVE -> {
                             // Collecting with lifecycle: the 1-second ticker runs only while this tab is shown
@@ -231,7 +232,12 @@ fun SolarTrackerApp(viewModel: MainViewModel, openSettingsRequest: Int = 0) {
                             val path by viewModel.liveSunPath.collectAsStateWithLifecycle()
                             val active by viewModel.liveActive.collectAsStateWithLifecycle()
                             val paused by viewModel.livePaused.collectAsStateWithLifecycle()
-                            LiveSolarScreen(state, path, active, paused, viewModel::setLivePaused, contentModifier)
+                            val energyVm: EnergyCenterViewModel = viewModel()
+                            val weather by viewModel.weather.collectAsStateWithLifecycle()
+                            if (!paused) com.solartracker.pro.ui.energy.MonitorWhileVisible(energyVm, weather)
+                            val live by energyVm.live.collectAsStateWithLifecycle()
+                            val display = state?.let { it.copy(pv = it.pv.copy(measuredPowerKw = if (paused) null else live.measuredPvKw)) }
+                            LiveSolarScreen(display, path, active, paused, viewModel::setLivePaused, contentModifier)
                         }
                         Tab.ANGLES -> {
                             val state by viewModel.tiltComparison.collectAsStateWithLifecycle()
@@ -294,13 +300,16 @@ private fun FitLabel(text: String) {
     val style = MaterialTheme.typography.labelMedium
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
-        val needed = remember(text, style) { measurer.measure(text, style, softWrap = false, maxLines = 1).size.width }
-        val scale = if (constraints.hasBoundedWidth && needed > constraints.maxWidth && needed > 0) {
-            (constraints.maxWidth.toFloat() / needed).coerceAtLeast(MIN_LABEL_SCALE)
-        } else {
-            1f
+        val available = constraints.maxWidth
+        val scale = remember(text, style, measurer, available) {
+            // Letter spacing and pixel rounding do not scale linearly with the font.
+            (20 downTo 14).firstOrNull { step ->
+                val candidate = style.copy(fontSize = style.fontSize * (step / 20f))
+                measurer.measure(text, candidate, softWrap = false, maxLines = 1).size.width <= available
+            }?.let { it / 20f } ?: MIN_LABEL_SCALE
         }
-        Text(text, style = style.copy(fontSize = style.fontSize * scale), maxLines = 1, softWrap = false)
+        Text(text, style = style.copy(fontSize = style.fontSize * scale), maxLines = 1, softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

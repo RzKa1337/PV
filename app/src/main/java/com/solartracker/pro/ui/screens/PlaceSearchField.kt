@@ -86,11 +86,11 @@ private data class Request(val query: String, val retry: Int, val explicit: Int)
 @Composable
 fun PlaceSearchField(
     recent: List<SavedPlace>,
+    modifier: Modifier = Modifier,
     /** Current location – nearby results rank higher (nothing is filtered out). */
     near: LatLon? = null,
     onPick: (SavedPlace) -> Unit,
     onForget: (SavedPlace) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val repo = remember { PlaceSearchRepository(context) }

@@ -33,6 +33,37 @@ class ForecastEnergyTest {
     )
 
     @Test
+    fun cloudsDoNotRewriteMorningEnergyWithoutMeter() {
+        val now = date.atTime(13, 7).atZone(zone).toInstant()
+        val clear = engine.day(date, now, null)
+        val cloud = engine.day(date, now, null, 0.2)
+        assertNull(cloud.producedKwh)
+        assertTrue(clear.expectedKwh > clear.remainingKwh)
+        assertTrue(cloud.remainingKwh < clear.remainingKwh)
+        assertEquals(clear.expectedKwh - clear.remainingKwh, cloud.expectedKwh - cloud.remainingKwh, 1e-9)
+        assertEquals(0.0, engine.day(date, now.plusSeconds(86400), null).remainingKwh, 0.0)
+        val pv = PredictivePvEngine(loc, system, weather, null)
+        val past = now.minusSeconds(60)
+        assertEquals(pv.at(past, now), pv.at(past, now, 0.1))
+        assertEquals(pv.at(now, now), pv.at(now, now, Double.NaN))
+    }
+
+    @Test
+    fun transientDropIsFilteredButPersistentCloudIsKept() {
+        val now = date.atTime(13, 0).atZone(zone).toInstant()
+        val pv = PredictivePvEngine(loc, system, weather, null)
+        fun sample(age: Long, ratio: Double): Pair<Instant, Double> {
+            val t = now.minusSeconds(age)
+            return t to pv.at(t, t).expectedKw * ratio
+        }
+        val dip = sample(0, 0.2)
+        assertEquals(1.0, pv.recentRatio(listOf(sample(60, 1.0), sample(30, 1.0), dip), now)!!, 1e-9)
+        assertEquals(0.2, pv.recentRatio(listOf(sample(60, 1.0), sample(30, 0.2), dip), now)!!, 1e-9)
+        assertEquals(0.2, pv.recentRatio(listOf(sample(180, 1.0), sample(150, 1.0), dip), now)!!, 1e-9)
+        assertNull(pv.recentRatio(listOf(sample(30, 1.0)), now))
+    }
+
+    @Test
     fun remainingEnergyOfTheDayMatchesFineIntegrationAtAnyStartTime() {
         val end = date.plusDays(1).atStartOfDay(zone).toInstant()
         // Start times that are NOT on the 15-minute grid. With samples at the start of each step the evening value was

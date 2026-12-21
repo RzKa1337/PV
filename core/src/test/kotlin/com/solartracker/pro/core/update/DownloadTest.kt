@@ -111,6 +111,31 @@ class DownloadTest {
     private val config = UpdateConfig(token = "good-token")
 
     @Test
+    fun onlyLocalFilenamesAndGithubApiAssetsAreAccepted() {
+        val client = GitHubClient(UrlConnectionHttpClient())
+        val valid = ReleaseAsset(1, "pv.apk", 42, "https://api.github.com/repos/a/b/releases/assets/1", "")
+        client.checkAsset(valid)
+        assertTrue(runCatching { client.checkAsset(valid.copy(name = "../pv.apk")) }.isFailure)
+        assertTrue(runCatching { client.checkAsset(valid.copy(apiUrl = "https://example.org/file")) }.isFailure)
+    }
+
+    @Test
+    fun credentialsStayOffRedirectsAfterAnonymousRetry() {
+        val seen = mutableListOf<String?>()
+        val client = HttpClient { _, headers ->
+            seen += headers["Authorization"]
+            val code = listOf(401, 302, 200)[seen.lastIndex]
+            HttpResponse(code, mapOf("Location" to listOf("/file")), byteArrayOf().inputStream())
+        }
+        client.getFollowingRedirects("https://example.org/start", mapOf("Authorization" to "test")).close()
+        assertEquals(listOf("test", null, null), seen)
+        val origin = java.net.URI("https://example.org")
+        assertTrue(origin.sameOrigin(java.net.URI("https://example.org:443/file")))
+        assertFalse(origin.sameOrigin(java.net.URI("https://example.org:8443/file")))
+        assertFalse(origin.sameOrigin(java.net.URI("http://example.org/file")))
+    }
+
+    @Test
     fun expiredTokenRetriesPublicAssetsAnonymouslyAndKeepsRange() {
         val calls = CopyOnWriteArrayList<String>()
         server.createContext("/public") { ex ->

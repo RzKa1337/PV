@@ -89,8 +89,9 @@ class PredictivePvEngine(
         val fetchedAt = weather.forecastFetchedAt
         val leadMin = fetchedAt?.let { Duration.between(it, time).toMinutes() }?.coerceAtLeast(horizonMin) ?: horizonMin
         val forecastAgeH = fetchedAt?.let { Duration.between(it, now).toHours() }?.coerceAtLeast(0)
-        val nowcastWeight = if (nowcastRatio == null) 0.0 else exp(-horizonMin / 60.0)
-        val ratio = 1.0 + ((nowcastRatio ?: 1.0).coerceIn(0.0, 1.5) - 1.0) * nowcastWeight
+        val correction = nowcastRatio?.takeIf { it.isFinite() && it >= 0 && !time.isBefore(now) }
+        val nowcastWeight = if (correction == null) 0.0 else exp(-Duration.between(now, time).seconds / 3600.0)
+        val ratio = 1.0 + ((correction ?: 1.0).coerceIn(0.0, 1.5) - 1.0) * nowcastWeight
         val limit = listOfNotNull(system.sanitized().inverterLimitKw, inverterLimitKw, mpptLimitKw).minOrNull() ?: Double.MAX_VALUE
         val raw = calibrated * shadeFactor * ratio
         val expected = min(raw, limit)
@@ -139,6 +140,18 @@ class PredictivePvEngine(
         if (!measuredKw.isFinite() || measuredKw < 0) return null
         val expected = at(at, at).expectedKw
         return if (expected >= minExpectedKw) measuredKw / expected else null
+    }
+
+    /** Median of three consecutive observed/model ratios. Never reuse a previous correction
+     * when the latest observation is absent, invalid or below the useful power threshold. */
+    fun recentRatio(samples: List<Pair<Instant, Double>>, latest: Instant): Double? {
+        val window = samples.filter { it.first in latest.minusSeconds(120)..latest }
+            .sortedByDescending { it.first }.distinctBy { it.first }.take(3)
+        if (window.firstOrNull()?.first != latest) return null
+        val current = nowcastRatio(window.first().second, latest) ?: return null
+        if (window.size < 3) return current
+        val previous = window.drop(1).map { (time, kw) -> nowcastRatio(kw, time) ?: return current }
+        return listOf(current, previous[0], previous[1]).sorted()[1]
     }
 
     /**

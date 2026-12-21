@@ -61,6 +61,14 @@ class GitHubClient(
         }
     }
 
+    internal fun checkAsset(asset: ReleaseAsset) {
+        val target = runCatching { java.net.URI(asset.apiUrl) }.getOrNull()
+        if (target == null || !java.net.URI(apiBase).sameOrigin(target) ||
+            asset.name.isBlank() || asset.name.any { it == '/' || it == '\\' || it.isISOControl() }) {
+            throw UpdateException("Nieprawidłowy adres lub nazwa pliku aktualizacji")
+        }
+    }
+
     /** Headers for downloading a release asset through the API URL (works for private repos). */
     fun assetHeaders(config: UpdateConfig) = headers(config.token, "application/octet-stream")
 }

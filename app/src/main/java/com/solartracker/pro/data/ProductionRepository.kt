@@ -62,8 +62,7 @@ class ProductionRepository(
             val json = download(OpenMeteo.archiveHourlyUrl(location, from, to))
             val forecast = OpenMeteo.parseForecast(json, clock())
             runCatching {
-                File(dir, "archive.json").writeText(json)
-                File(dir, "archive.meta").writeText("${location.latitude};${location.longitude};$from;$to;${clock().epochSecond}")
+                WeatherCache(dir, "archive").write("${location.latitude};${location.longitude};$from;$to;${clock().epochSecond}", json)
             }
             forecast
         } catch (e: Exception) {
@@ -79,9 +78,9 @@ class ProductionRepository(
     private fun parse(cache: Cache): WeatherForecast? = runCatching { OpenMeteo.parseForecast(cache.json, cache.fetchedAt) }.getOrNull()
 
     private fun readCache(location: GeoLocation): Cache? = runCatching {
-        val meta = File(dir, "archive.meta").readText().split(';')
+        val (meta, json) = WeatherCache(dir, "archive").read()
         if (abs(meta[0].toDouble() - location.latitude) > MATCH_DEG || abs(meta[1].toDouble() - location.longitude) > MATCH_DEG) return null
-        Cache(LocalDate.parse(meta[2]), LocalDate.parse(meta[3]), Instant.ofEpochSecond(meta[4].toLong()), File(dir, "archive.json").readText())
+        Cache(LocalDate.parse(meta[2]), LocalDate.parse(meta[3]), Instant.ofEpochSecond(meta[4].toLong()), json)
     }.getOrNull()
 
     companion object {

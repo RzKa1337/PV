@@ -46,6 +46,7 @@ data class HistorySample(
 class TelemetryAggregator(
     val bucket: Duration = Duration.ofSeconds(30),
     private val maxGap: Duration = Duration.ofSeconds(60),
+    val simulated: Boolean = false,
 ) {
     init {
         require(bucket >= Duration.ofSeconds(1))
@@ -57,7 +58,9 @@ class TelemetryAggregator(
     private val energy = DoubleArray(6)
 
     /** Adds a reading; returns completed samples (usually zero or one). */
+    @Synchronized
     fun add(t: InverterTelemetry): List<HistorySample> {
+        if (previous?.let { !t.timestamp.isAfter(it.timestamp) } == true) return emptyList()
         val out = mutableListOf<HistorySample>()
         val start = bucketStart ?: floor(t.timestamp).also { bucketStart = it }
         if (!t.timestamp.isBefore(start.plus(bucket))) {
@@ -75,7 +78,11 @@ class TelemetryAggregator(
     }
 
     /** Emits the current partial bucket (e.g. when monitoring stops). */
-    fun flush(): HistorySample? = close(complete = false)
+    @Synchronized
+    fun flush(): HistorySample? {
+        previous = null
+        return close(complete = false)
+    }
 
     private fun close(complete: Boolean): HistorySample? {
         val start = bucketStart ?: return null
@@ -83,6 +90,7 @@ class TelemetryAggregator(
         val r = readings.toList()
         fun mean(f: (InverterTelemetry) -> Double?): Double? = r.mapNotNull(f).takeIf { it.isNotEmpty() }?.average()
         val sample = HistorySample(
+            simulated = simulated,
             start = start,
             end = if (complete) start.plus(bucket) else maxOf(r.last().timestamp, start.plusSeconds(1)),
             samples = r.size,

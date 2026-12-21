@@ -139,35 +139,25 @@
     <string name="dash_azimuth">azymut %1$s %2$s</string>
     <string name="dash_battery">Magazyn energii</string>
     <string name="dash_battery_sim">Symulacja od północy z początkowym SOC z ustawień.</string>
-    <string name="dash_clear_sky_index">Słońce wg prognozy: %1$s czystego nieba (to liczy model PV, nie sam %% zachmurzenia)</string>
     <string name="dash_climate_no_forecast">średnie klimatyczne (brak prognozy na tę godzinę)</string>
     <string name="dash_cloud_cover">zachmurzenie %1$s</string>
-    <string name="dash_cloud_impact">%1$s: %2$s kWh zamiast %3$s kWh przy czystym niebie (chmury −%4$s%5$s)</string>
-    <string name="dash_cloud_layers">Chmury: niskie %1$s · średnie %2$s · wysokie %3$s</string>
     <string name="dash_current_power">AKTUALNA MOC</string>
     <string name="dash_day_forecast">PROGNOZA DNIA</string>
-    <string name="dash_disclaimer">Wartości produkcji to szacunek, a nie pomiar. Źródło: %1$s. Model nie uwzględnia zacienienia ani śniegu na panelach.</string>
+    <string name="dash_disclaimer">Model produkcji korzysta z danych: %1$s. Nie uwzględnia cienia ani śniegu na panelach.</string>
     <string name="dash_elevation">wysokość</string>
     <string name="dash_forecast_from">Prognoza z %1$s</string>
-    <string name="dash_humidity">wilgotność %1$s</string>
     <string name="dash_loading_data">pobieranie danych…</string>
     <string name="dash_monthly_average">, średnia miesięczna</string>
     <string name="dash_no_data_clear">brak danych – bezchmurne niebo</string>
     <string name="dash_power_chart">Przewidywana moc PV [kW]</string>
-    <string name="dash_precip">opady %1$s mm</string>
     <string name="dash_pv_footnote">Kąt %1$s · azymut %2$s %3$s</string>
-    <string name="dash_since_midnight">od północy do teraz</string>
-    <string name="dash_snow">śnieg %1$s cm</string>
+    <string name="dash_since_midnight">szacunek od północy</string>
     <string name="dash_snow_on_panels">Prawdopodobnie śnieg na panelach – produkcja może być bliska zera (szacunek pulpitu tego nie uwzględnia).</string>
     <string name="dash_sun">SŁOŃCE</string>
     <string name="dash_today">DZISIAJ</string>
-    <string name="dash_uv_max">maks. dziś %1$s (%2$s)</string>
     <string name="dash_uv_max_at">" ok. %1$s"</string>
-    <string name="dash_uv_now">UV teraz %1$s (%2$s)</string>
-    <string name="dash_visibility">widoczność %1$s km</string>
     <string name="dash_weather">%1$s POGODA</string>
-    <string name="dash_whole_day">cały dzień</string>
-    <string name="dash_wind">wiatr %1$s m/s</string>
+    <string name="dash_whole_day">szacunek na cały dzień</string>
     <string name="day_length">Długość dnia: %1$s</string>
     <string name="defaults">Domyślne</string>
     <string name="discharging_value">Rozładowanie: %1$s</string>
@@ -264,7 +254,7 @@
     <string name="ec_loss_year">Strata roczna</string>
     <string name="ec_measured_ago">Pomiar: %1$s · %2$s s temu</string>
     <string name="ec_min_max">Minimum / maksimum</string>
-    <string name="ec_range_ensemble">Zakres 80%% (%1$d scenariuszy, %2$s)</string>
+    <string name="ec_range_ensemble">Zakres 80%% (liczba scenariuszy: %1$d, %2$s)</string>
     <string name="ec_min_soc_at">Minimalny SOC osiągnięty ok. %1$s</string>
     <string name="ec_model_now">MODEL teraz (z zacienieniem)</string>
     <string name="ec_mppt_strings">MPPT / stringi</string>
@@ -337,7 +327,6 @@
     <string name="eco_throughput">Przepływ przez baterię [kWh/rok]</string>
     <string name="eco_upper">Czyste niebo dla %1$s: %2$s kWh/rok — realna produkcja jest niższa (chmury). Wpisz wartość z pomiarów lub kalibracji.</string>
     <string name="eco_years_value">%1$s lat</string>
-    <string name="elevation_asl_m">" · %1$s m n.p.m."</string>
     <string name="energy_autonomy">Jak długo wytrzyma bateria?</string>
     <string name="energy_autonomy_days">około %1$s dni autonomii</string>
     <string name="energy_autonomy_hours">około %1$s h autonomii</string>
@@ -511,9 +500,6 @@
     <string name="live_poa">%1$s W/m² na panelu (POA)</string>
     <string name="live_polar_day">Dzień polarny – Słońce nie zachodzi</string>
     <string name="live_polar_night">Noc polarna – Słońce nie wschodzi</string>
-    <string name="live_pv_estimated">Szacowana moc PV</string>
-    <string name="live_pv_power">Moc PV</string>
-    <string name="live_real_power">Rzeczywista moc PV: %1$s</string>
     <string name="live_solar_noon">Górowanie</string>
     <string name="live_stored">Zgromadzone</string>
     <string name="live_sunrise">Wschód %1$s</string>
@@ -525,7 +511,7 @@
     <string name="live_to_sunset">Do zachodu: %1$s</string>
     <string name="live_until_sunrise">Do wschodu</string>
     <string name="live_until_sunset">Do zachodu</string>
-    <string name="live_updated">Updated %1$s</string>
+    <string name="live_updated">Aktualizacja %1$s</string>
     <string name="live_zenith">Zenit (odległość zenitalna)</string>
     <string name="loc_error">Podaj nazwę i poprawne współrzędne</string>
     <string name="loc_hint">Ta sama instalacja (%1$s kWp, %2$s°) policzona dla różnych miejsc. Model czystego nieba — porównuje geometrię słońca, nie klimat.</string>
@@ -540,14 +526,13 @@
     <string name="monthly_chart_desc">"Wykres miesięcznej produkcji dla kątów "</string>
     <string name="monthly_chart_title">Energia [kWh] wg miesięcy</string>
     <string name="monthly_temp_header">Temp.</string>
-    <string name="monthly_temp_note_archive">Temp. – średnia temperatura powietrza w danym miesiącu z %1$d lat danych archiwalnych dla tej lokalizacji (Open-Meteo, ERA5). Nie jest to prognoza na ten rok.</string>
+    <string name="monthly_temp_note_archive">Temp. – średnia temperatura powietrza w danym miesiącu dla tej lokalizacji (liczba lat: %1$d, Open-Meteo, ERA5). Nie jest to prognoza na ten rok.</string>
     <string name="monthly_temp_note_default">Temp. – przybliżona średnia temperatura powietrza dla Polski centralnej (brak danych archiwalnych dla tej lokalizacji).</string>
     <string name="monthly_footer">Szacunek. Źródło: %1$s. Średnie klimatyczne opisują typowy rok – konkretny miesiąc może być wyraźnie lepszy lub gorszy.</string>
     <string name="monthly_subtitle">%1$s kWp · azymut %2$s %3$s</string>
     <string name="monthly_title">Produkcja miesięczna %1$s</string>
     <string name="name">Nazwa</string>
     <string name="no_data">brak danych</string>
-    <string name="no_internet">brak internetu</string>
     <string name="none">brak</string>
     <string name="option_system">Systemowy</string>
     <string name="other">Inne</string>
@@ -581,12 +566,7 @@
     <string name="result">Wynik</string>
     <string name="save">Zapisz</string>
     <string name="saved">Zapisano</string>
-    <string name="saved_item">Zapisano: %1$s</string>
     <string name="search">Szukaj</string>
-    <string name="search_example">np. Kraków</string>
-    <string name="search_failed">Nie udało się wyszukać (%1$s)</string>
-    <string name="search_not_found">Nie znaleziono: %1$s</string>
-    <string name="search_prompt">Wpisz miasto, adres lub kod pocztowy:</string>
     <string name="settings_azimuth_hint">0° = północ, 90° = wschód, 180° = południe, 270° = zachód</string>
     <string name="settings_azimuth_title">Azymut paneli: %1$s° %2$s</string>
     <string name="settings_climate_archive">Klimat: archiwum Open-Meteo dla tej lokalizacji (%1$s lata)</string>
@@ -599,7 +579,6 @@
     <string name="settings_language">Język / Language</string>
     <string name="settings_language_hint">Część komunikatów z modułów obliczeniowych (np. odpowiedzi doradcy, alerty) jest na razie tylko po polsku.</string>
     <string name="settings_latitude">Szerokość</string>
-    <string name="settings_location_current">Aktualnie: %1$s (%2$s) · %3$s</string>
     <string name="settings_location_manual">ręcznie</string>
     <string name="settings_location_name">Nazwa (np. Dom)</string>
     <string name="settings_location_title">Lokalizacja</string>
@@ -825,7 +804,6 @@
     <string name="year">Rok</string>
     <string name="w_sunshine">Słońce wg prognozy</string>
     <string name="w_sunshine_value">%1$s czystego nieba</string>
-    <string name="w_sunshine_hint">Model PV liczy z prognozy nasłonecznienia, nie z samego %% zachmurzenia.</string>
     <string name="w_clouds">Chmury</string>
     <string name="w_cloud_low">niskie</string>
     <string name="w_cloud_mid">średnie</string>
@@ -836,9 +814,8 @@
     <string name="w_humidity">Wilgotność</string>
     <string name="w_uv">UV</string>
     <string name="w_uv_max">maks. %1$s %2$s</string>
-    <string name="w_updated">Prognoza z %1$s · %2$s</string>
     <string name="ov_setup_title">Falownik niepodłączony</string>
-    <string name="ov_setup_text">Podłącz falownik w Centrum → Konfiguracja, aby widzieć rzeczywistą produkcję, SOC baterii i bezpieczeństwo energetyczne. Poniżej szacunki z modelu.</string>
+    <string name="ov_setup_text">Podłącz falownik w Centrum → Konfiguracja, aby widzieć rzeczywistą produkcję, SOC baterii i bezpieczeństwo energetyczne.</string>
     <string name="dg_open">Diagnostyka PV</string>
     <string name="dg_title">Diagnostyka PV</string>
     <string name="dg_subtitle">Ile instalacja powinna produkować, ile produkuje i dlaczego</string>
@@ -1044,4 +1021,9 @@
     <string name="scenery_change_button">Wylosuj nową scenerię</string>
     <string name="dash_next_hours">Najbliższe godziny (szacunek)</string>
     <string name="dash_in_hours">za %1$d h</string>
+    <string name="power_meter">POMIAR</string>
+    <string name="power_inspect">Dotknij wykresu, aby sprawdzić moc</string>
+    <string name="power_maximum">Maksimum</string>
+    <string name="widget_refresh_icon" translatable="false">⟳</string>
+    <string name="power_installed">Moc instalacji %1$s</string>
 </resources>

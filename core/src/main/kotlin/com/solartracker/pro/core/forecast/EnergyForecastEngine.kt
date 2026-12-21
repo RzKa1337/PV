@@ -8,7 +8,7 @@ import java.time.ZoneId
 
 data class DayProductionForecast(
     val date: LocalDate,
-    /** Whole-day expectation [kWh] = produced so far (measured) + remaining (forecast). */
+    /** Whole-day expectation [kWh] = produced so far (measured or estimated) + remaining (forecast). */
     val expectedKwh: Double,
     val producedKwh: Double?,
     val producedKind: DataKind,
@@ -50,13 +50,15 @@ class EnergyForecastEngine(
     fun day(date: LocalDate, now: Instant, producedSoFarKwh: Double?, nowcastRatio: Double? = null): DayProductionForecast {
         val start = date.atStartOfDay(zone).toInstant()
         val end = date.plusDays(1).atStartOfDay(zone).toInstant()
-        val from = if (producedSoFarKwh != null && now.isAfter(start)) now.coerceAtMost(end) else start
-        // Midpoint rule over exact slices (the last and the first may be shorter than the step): energy = Σ kW · hours.
-        val slices = pv.slices(from, end, step, now, nowcastRatio)
+        val from = now.coerceIn(start, end)
+        val produced = producedSoFarKwh?.takeIf { from > start && it.isFinite() && it >= 0 }
+        // Keep the morning estimate separate from the forecast even without a daily meter.
+        val past = if (produced == null) pv.slices(start, from, step, now) else emptyList()
+        val future = pv.slices(from, end, step, now, nowcastRatio)
+        val slices = past + future
         val points = slices.map { it.second }
-        val remaining = slices.sumOf { (h, p) -> p.expectedKw * h }
-        val produced = if (from == start) null else producedSoFarKwh
-        val expected = (produced ?: 0.0) + remaining
+        val remaining = future.sumOf { (h, p) -> p.expectedKw * h }
+        val expected = (produced ?: past.sumOf { (h, p) -> p.expectedKw * h }) + remaining
         return DayProductionForecast(
             date = date,
             expectedKwh = expected,

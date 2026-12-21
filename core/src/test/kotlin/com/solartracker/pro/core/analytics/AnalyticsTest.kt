@@ -25,6 +25,22 @@ class AnalyticsTest {
     )
 
     @Test
+    fun simulatorStaysMarkedAcrossFlushAndLatePacketsDoNotAddEnergy() {
+        val agg = TelemetryAggregator(simulated = true)
+        val reading = tel(t0, 3600.0, null, null, null)
+        agg.add(reading)
+        agg.add(reading.copy(timestamp = t0.plusSeconds(10)))
+        agg.add(reading.copy(timestamp = t0.plusSeconds(5)))
+        agg.add(reading.copy(timestamp = t0.plusSeconds(10)))
+        val row = agg.flush()!!
+        assertTrue(row.simulated)
+        assertEquals(2, row.samples)
+        assertEquals(0.01, row.pvEnergyKwh, 1e-9)
+        agg.add(reading.copy(timestamp = t0.plusSeconds(20)))
+        assertEquals(0.0, agg.flush()!!.pvEnergyKwh, 0.0)
+    }
+
+    @Test
     fun flowPvChargesBatteryAndFeedsLoad() {
         val f = RealEnergyFlow.decompose(pvW = 2840.0, loadW = 1170.0, batteryW = 1670.0, gridW = 0.0)
         assertEquals(1170.0, f.pvToLoad, 1e-9)

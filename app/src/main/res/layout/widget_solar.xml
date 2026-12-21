@@ -29,7 +29,7 @@
             android:contentDescription="@string/widget_refresh"
             android:paddingStart="8dp"
             android:paddingEnd="2dp"
-            android:text="⟳"
+            android:text="@string/widget_refresh_icon"
             android:textColor="#FFFFFF"
             android:textSize="16sp" />
     </LinearLayout>

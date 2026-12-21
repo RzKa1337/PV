@@ -72,7 +72,7 @@ class WeatherRepository(
                 download(OpenMeteo.forecastUrl(location))
             } catch (e: IOException) {
                 // 15-minute data is an addition: if the provider rejects that part of the request, take the hourly forecast.
-                if (e.message?.startsWith("HTTP 4") == true) download(OpenMeteo.forecastUrl(location, quarterHours = false)) else throw e
+                if (e.message == "HTTP 400") download(OpenMeteo.forecastUrl(location, quarterHours = false)) else throw e
             }
             val forecast = OpenMeteo.parseForecast(json, clock())
             writeCache(FORECAST, location, json)
@@ -114,15 +114,13 @@ class WeatherRepository(
      */
     private fun loadEnsemble(location: GeoLocation, force: Boolean): EnsembleForecast? {
         val cached = readCache(ENSEMBLE, location, FORECAST_MATCH_DEG)
-        val cachedModel = runCatching { File(dir, "$ENSEMBLE.model").readText().trim() }.getOrNull()
-        fun parse(c: CacheEntry) = cachedModel?.let { m -> runCatching { OpenMeteoEnsemble.parse(c.json, c.fetchedAt, location, m) }.getOrNull() }
+        fun parse(c: CacheEntry) = c.model?.let { m -> runCatching { OpenMeteoEnsemble.parse(c.json, c.fetchedAt, location, m) }.getOrNull() }
         if (!force && cached != null && cached.age() < ENSEMBLE_MAX_AGE) parse(cached)?.let { return it }
         for (model in OpenMeteoEnsemble.MODELS) {
             val result = runCatching {
                 val json = download(OpenMeteoEnsemble.url(location, model), ENSEMBLE_TIMEOUT_MS)
                 val ensemble = OpenMeteoEnsemble.parse(json, clock(), location, model)
-                writeCache(ENSEMBLE, location, json)
-                runCatching { File(dir, "$ENSEMBLE.model").writeText(model) }
+                writeCache(ENSEMBLE, location, json, model)
                 ensemble
             }
             result.getOrNull()?.let { return it }
@@ -141,20 +139,20 @@ class WeatherRepository(
         else -> e.message ?: e.javaClass.simpleName
     }
 
-    private class CacheEntry(val latitude: Double, val longitude: Double, val fetchedAt: Instant, val json: String, private val now: Instant) {
+    private class CacheEntry(val latitude: Double, val longitude: Double, val fetchedAt: Instant, val json: String, val model: String?, private val now: Instant) {
         fun age(): Duration = Duration.between(fetchedAt, now)
     }
 
     private fun readCache(name: String, location: GeoLocation, matchDeg: Double): CacheEntry? = runCatching {
-        val meta = File(dir, "$name.meta").readText().split(';')
-        val entry = CacheEntry(meta[0].toDouble(), meta[1].toDouble(), Instant.ofEpochSecond(meta[2].toLong()), File(dir, "$name.json").readText(), clock())
-        entry.takeIf { abs(it.latitude - location.latitude) <= matchDeg && abs(it.longitude - location.longitude) <= matchDeg }
+        val (meta, json) = WeatherCache(dir, name).read()
+        val entry = CacheEntry(meta[0].toDouble(), meta[1].toDouble(), Instant.ofEpochSecond(meta[2].toLong()), json, meta.getOrNull(3), clock())
+        entry.takeIf { !it.age().isNegative && abs(it.latitude - location.latitude) <= matchDeg && abs(it.longitude - location.longitude) <= matchDeg }
     }.getOrNull()
 
-    private fun writeCache(name: String, location: GeoLocation, json: String) {
+    private fun writeCache(name: String, location: GeoLocation, json: String, model: String? = null) {
         runCatching {
-            File(dir, "$name.json").writeText(json)
-            File(dir, "$name.meta").writeText("${location.latitude};${location.longitude};${clock().epochSecond}")
+            val header = listOfNotNull(location.latitude, location.longitude, clock().epochSecond, model).joinToString(";")
+            WeatherCache(dir, name).write(header, json)
         }
     }
 

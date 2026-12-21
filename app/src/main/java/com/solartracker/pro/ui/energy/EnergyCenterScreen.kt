@@ -66,19 +66,21 @@ private val hms = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.system
 fun MonitorWhileVisible(vm: EnergyCenterViewModel, weather: WeatherState) {
     LaunchedEffect(weather.forecast, weather.climate, weather.ensemble) { vm.setWeather(weather.forecast, weather.climate, weather.ensemble) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    DisposableEffect(lifecycle) {
-        val observer = LifecycleEventObserver { _, e ->
-            when (e) {
-                Lifecycle.Event.ON_START -> vm.setMonitoring(true)
-                Lifecycle.Event.ON_STOP -> vm.setMonitoring(false)
-                else -> Unit
-            }
+    DisposableEffect(vm, lifecycle) {
+        var started = false
+        fun update(active: Boolean) {
+            if (started == active) return
+            started = active
+            if (active) vm.startMonitoring() else vm.releaseMonitoring()
+        }
+        val observer = LifecycleEventObserver { _, _ ->
+            update(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         }
         lifecycle.addObserver(observer)
-        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) vm.setMonitoring(true)
+        update(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         onDispose {
             lifecycle.removeObserver(observer)
-            vm.setMonitoring(false)
+            update(false)
         }
     }
 }
@@ -214,7 +216,7 @@ private fun EnergyCenterMain(vm: EnergyCenterViewModel, onShading: () -> Unit, o
                     Text(label, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
                     MetricRow(stringResource(R.string.ec_expected), Fmt.kwh(d.expectedKwh), DataKind.FORECAST)
                     d.producedKwh?.let { MetricRow(stringResource(R.string.ec_so_far), Fmt.kwh(it), DataKind.CALCULATED) }
-                    if (d.producedKwh != null) MetricRow(stringResource(R.string.ec_remaining), Fmt.kwh(d.remainingKwh), DataKind.FORECAST)
+                    if (d.date == forecast.today?.date) MetricRow(stringResource(R.string.ec_remaining), Fmt.kwh(d.remainingKwh), DataKind.FORECAST)
                     val model = d.rangeModel
                     val members = d.rangeMembers
                     val rangeLabel = if (model != null && members != null) stringResource(R.string.ec_range_ensemble, members, model)

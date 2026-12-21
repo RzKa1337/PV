@@ -52,7 +52,7 @@ fun EnergyOverview(vm: EnergyCenterViewModel, weather: WeatherState, modifier: M
                 Text(stringResource(R.string.ov_setup_text), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (forecast.producedTodayKwh != null || insights.todayAccuracy != null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Tile(stringResource(R.string.ov_pv_today), Fmt.kwh(forecast.producedTodayKwh) ?: "—",
                     if (forecast.producedTodayKwh == null) null else DataKind.CALCULATED, Modifier.weight(1f),
                     forecast.today?.let { stringResource(R.string.ov_expected, Fmt.kwh(it.expectedKwh).toString()) })

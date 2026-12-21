@@ -67,6 +67,12 @@ class UrlConnectionHttpClient(
 
 class UpdateException(message: String, cause: Throwable? = null) : IOException(message, cause)
 
+internal fun URI.sameOrigin(other: URI): Boolean {
+    fun URI.effectivePort() = if (port != -1) port else if (scheme.equals("https", true)) 443 else 80
+    return host != null && host.equals(other.host, true) && scheme.equals(other.scheme, true) &&
+        effectivePort() == other.effectivePort() && other.rawUserInfo == null
+}
+
 /**
  * GET that follows redirects manually. The Authorization header is only sent to the original host:
  * GitHub redirects asset downloads to a storage host with a signed URL, and the user's token must
@@ -74,13 +80,15 @@ class UpdateException(message: String, cause: Throwable? = null) : IOException(m
  */
 fun HttpClient.getFollowingRedirects(url: String, headers: Map<String, String>, maxRedirects: Int = 5): HttpResponse {
     var current = url
-    val originalHost = URI(url).host
+    val original = URI(url)
+    var authenticated = headers.keys.any { it.equals("Authorization", true) }
     repeat(maxRedirects + 1) {
-        val sameHost = URI(current).host.equals(originalHost, ignoreCase = true)
-        val requestHeaders = if (sameHost) headers else headers.filterKeys { !it.equals("Authorization", ignoreCase = true) }
+        authenticated = authenticated && original.sameOrigin(URI(current))
+        val requestHeaders = if (authenticated) headers else headers.filterKeys { !it.equals("Authorization", true) }
         var response = get(current, requestHeaders)
         // Public releases remain readable when a previously saved token expires.
-        if (response.code == 401 && requestHeaders.keys.any { it.equals("Authorization", true) }) {
+        if (response.code == 401 && authenticated) {
+            authenticated = false
             response.close()
             response = get(current, requestHeaders.filterKeys { !it.equals("Authorization", true) })
             if (response.code == 404 || response.code == 401) {
@@ -93,7 +101,7 @@ fun HttpClient.getFollowingRedirects(url: String, headers: Map<String, String>, 
             response.close()
             if (location.isNullOrBlank()) throw UpdateException("Przekierowanie bez adresu (HTTP ${response.code})")
             val next = URI(current).resolve(location)
-            if (next.scheme != "https" && URI(current).scheme == "https") {
+            if (!next.scheme.equals("https", true) && URI(current).scheme.equals("https", true)) {
                 throw UpdateException("Odrzucono przekierowanie z HTTPS na niezabezpieczony adres")
             }
             current = next.toString()

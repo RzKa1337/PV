@@ -90,6 +90,7 @@ data class DashboardState(
     val energySoFarKwh: Double,
     val energyTodayKwh: Double,
     val profile: List<PowerPoint>,
+    val nextHoursKw: List<Double>,
     /** Simulated battery state now, null without a battery. */
     val battery: BatteryNow? = null,
     val weather: WeatherNow? = null,
@@ -507,6 +508,7 @@ class MainViewModel(
             currentPowerKw = estimator.powerKw(s.system, s.location, now),
             energySoFarKwh = estimator.energyKwh(s.system, s.location, dayStart, now),
             energyTodayKwh = estimator.dailyEnergyKwh(s.system, s.location, date, zone),
+            nextHoursKw = (1..3).map { estimator.powerKw(s.system, s.location, now.plusSeconds(it * 3600L)) },
             profile = estimator.dailyProfile(s.system, s.location, date, zone, stepMinutes = 10),
             battery = s.activeBattery?.let { batteryNow(s, e, it, date, zone, now) },
             weather = if (e.weather.enabled) {

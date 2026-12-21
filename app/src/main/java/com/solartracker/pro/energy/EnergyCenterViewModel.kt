@@ -229,7 +229,13 @@ data class LiveState(
     val diagnostics: List<String> = emptyList(),
     /** SOC from the inverter (MEASURED) or from the resting voltage (ESTIMATED), else UNKNOWN. */
     val soc: Quantity? = null,
-)
+) {
+    val measuredPvKw: Double?
+        get() = telemetry?.pv?.powerW?.takeIf {
+            info?.simulated == false && freshness == Freshness.LIVE && connection.status == LinkStatus.ONLINE &&
+                it.isFinite() && it >= 0
+        }?.div(1000.0)
+}
 
 data class ModelState(
     val modelKw: Double? = null,
@@ -356,7 +362,7 @@ private val ENSEMBLE_REFRESH: Duration = Duration.ofMinutes(30)
 private const val MAX_REGISTER_RECORDS = 2000
 
 class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
-    private val context = app.applicationContext
+    private val context: Application = app
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private val settingsRepo = SettingsRepository(context)
     val store = EnergySettingsStore(context)
@@ -433,14 +439,23 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
 
     private var manager: InverterConnectionManager? = null
     private var monitorJob: Job? = null
-    private var monitoring = false
-    private val aggregator = TelemetryAggregator(Duration.ofSeconds(30))
+    private var monitorUsers = 0
+    private val monitoring get() = monitorUsers > 0
+    @Volatile private var aggregator: TelemetryAggregator? = null
     private val calibration = CalibrationEngine()
     private val autoCalibration = AutoCalibrationEngine()
     private var calibrationModel: CalibrationModel? = null
     private var calibrationModelAt: Instant? = null
     private var lastObservationAt: Instant? = null
     private var outlookComputedAt: Instant? = null
+    private val pvReadings = ArrayDeque<Pair<Instant, Double>>()
+
+    private fun liveCorrection(pv: PredictivePvEngine, live: LiveState): Double? {
+        if (live.measuredPvKw == null) return null
+        val latest = live.telemetry?.timestamp ?: return null
+        return pv.recentRatio(synchronized(pvReadings) { pvReadings.toList() }, latest)
+    }
+
     private val recentTelemetry = ArrayDeque<InverterTelemetry>()
     private var offlineSince: Instant? = null
     private val alertManager = AlertManager()
@@ -487,34 +502,42 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Called by the screen: monitoring runs only while the Energy Center is visible (battery friendly). */
-    fun setMonitoring(active: Boolean) {
-        if (active == monitoring) return
-        monitoring = active
-        if (active) restartMonitoring() else stopMonitoring()
+    // Animated tab transitions can temporarily have two visible screens.
+    fun startMonitoring() {
+        if (++monitorUsers == 1) restartMonitoring()
+    }
+
+    fun releaseMonitoring() {
+        if (monitorUsers > 0 && --monitorUsers == 0) stopMonitoring()
     }
 
     private fun stopMonitoring() {
         monitorJob?.cancel()
+        manager = null
+        _live.value = LiveState()
+        synchronized(pvReadings) { pvReadings.clear() }
         monitorJob = null
-        aggregator.flush()?.let { s -> viewModelScope.launch(Dispatchers.IO) { persist(s) } }
+        val previous = aggregator
+        aggregator = null
+        previous?.flush()?.let { s -> viewModelScope.launch(Dispatchers.IO) { persist(s) } }
+        synchronized(recentTelemetry) { recentTelemetry.clear() }
+        previousTelemetry = null
     }
 
     private fun restartMonitoring() {
-        monitorJob?.cancel()
+        stopMonitoring()
         val config = inverterConfig.value ?: return
-        if (!config.enabled) {
-            manager = null
-            _live.value = LiveState()
-            return
-        }
+        if (!config.enabled) return
         val provider = runCatching { repository.createProvider(config) }.getOrElse {
             _message.value = "Konfiguracja falownika: ${it.message}"
             return
         }
+        val readings = TelemetryAggregator(simulated = provider.info.simulated)
+        aggregator = readings
+        val session = kotlinx.coroutines.Job(viewModelScope.coroutineContext[kotlinx.coroutines.Job])
         val m = InverterConnectionManager(
             provider, config.pollSettings,
-            onTelemetry = { t -> viewModelScope.launch(Dispatchers.Default) { onTelemetry(t) } },
+            onTelemetry = { t -> viewModelScope.launch(session + Dispatchers.Default) { onTelemetry(t, readings) } },
             onEvent = { e -> _events.value = (listOf("${java.time.LocalTime.now().withNano(0)} $e") + _events.value).take(50) },
             validator = TelemetryValidator(PlausibilityLimits(
                 batteryNominalV = siteConfig.value?.batteryVoltage ?: 48.0,
@@ -524,7 +547,8 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
         )
         manager = m
         _live.value = LiveState(info = provider.info, capabilities = provider.capabilities)
-        monitorJob = viewModelScope.launch {
+        monitorJob = session
+        viewModelScope.launch(session) {
             launch {
                 m.state.collect { s ->
                     _live.value = _live.value.copy(connection = s)
@@ -556,13 +580,14 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { manager?.pollOnce() }
     }
 
-    private suspend fun onTelemetry(t: InverterTelemetry) = lock.withLock {
+    private suspend fun onTelemetry(t: InverterTelemetry, readings: TelemetryAggregator) = lock.withLock {
+        if (aggregator !== readings) return@withLock
         val flow = RealEnergyFlow.from(t)
         val socQuantity = settings.value?.let { st ->
             SocEstimator.estimate(t, synchronized(recentTelemetry) { recentTelemetry.toList() }, st.battery.type, siteConfig.value?.batteryVoltage ?: 48.0)
         }
         _live.value = _live.value.copy(telemetry = t, flow = flow, soc = socQuantity)
-        aggregator.add(t).forEach { withContext(Dispatchers.IO) { persist(it) } }
+        readings.add(t).forEach { withContext(Dispatchers.IO) { persist(it) } }
 
         val s = settings.value ?: return@withLock
         val site = siteConfig.value
@@ -587,7 +612,7 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
                 ),
             )
         }
-        if (realKw != null && comparison != null && estimate.sun.elevationDeg > 5 && modelKw > 0.05) {
+        if (!readings.simulated && realKw != null && comparison != null && estimate.sun.elevationDeg > 5 && modelKw > 0.05) {
             val usable = calibration.offer(t.timestamp, realKw, modelKw, s.system.peakPowerKw, estimate.sun.elevationDeg, comparison.curtailed)
             val last = lastObservationAt
             // Usable samples are kept as before; others once a minute so exclusions can be counted.
@@ -624,6 +649,16 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
             recentTelemetry.addLast(t)
             while (recentTelemetry.size > 40) recentTelemetry.removeFirst()
         }
+        synchronized(pvReadings) {
+            if (comparison == null || comparison.curtailed || !comparison.realKw.isFinite() ||
+                comparison.realKw < 0 || _live.value.info?.simulated == true) {
+                pvReadings.clear()
+            } else {
+                if (pvReadings.lastOrNull()?.first == t.timestamp) pvReadings.removeLast()
+                pvReadings.addLast(t.timestamp to comparison.realKw)
+                while (pvReadings.size > 3) pvReadings.removeFirst()
+            }
+        }
         _model.value = ModelState(modelKw, estimate.powerKw, comparison, calibration.result(), calibrationModel, performance)
         runCatching { updateReality(s, t, weather, estimate, hourNow, irradiance, shadeFactor) }
 
@@ -659,8 +694,7 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
         list.filter { it.notify }.forEach { EnergyNotifications.alert(context, it) }
     }
 
-    private fun persist(row: HistorySample) {
-        val sample = row.copy(simulated = _live.value.info?.simulated == true)
+    private fun persist(sample: HistorySample) {
         runCatching {
             db.insert(sample)
             val period = Duration.ofMinutes(15)
@@ -674,9 +708,9 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
         val s = settings.value ?: return
         val now = Instant.now()
         val today = now.atZone(zone).toLocalDate()
-        val history = withContext(Dispatchers.IO) { runCatching { db.history(now.minus(Duration.ofDays(28)), now, summary = true) }.getOrDefault(emptyList()) }
+        val history = withContext(Dispatchers.IO) { runCatching { db.history(now.minus(Duration.ofDays(28)), now, summary = true).filterNot { it.simulated } }.getOrDefault(emptyList()) }
         val producedToday = withContext(Dispatchers.IO) {
-            runCatching { db.history(today.atStartOfDay(zone).toInstant(), now).takeIf { it.isNotEmpty() }?.sumOf { it.pvEnergyKwh } }.getOrNull()
+            runCatching { db.history(today.atStartOfDay(zone).toInstant(), now).filter { !it.simulated && it.pvW != null }.takeIf { it.isNotEmpty() }?.sumOf { it.pvEnergyKwh } }.getOrNull()
         }
         val weather = WeatherAwareIrradianceModel(s.location, _weather.value.first, _weather.value.second)
         val cal = calibration.result()
@@ -693,7 +727,7 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
         val live = _live.value
         val fresh = live.freshness == Freshness.LIVE
         // measured / what THIS engine expects (calibration and shading included), so they are not applied twice
-        val nowcast = _model.value.comparison?.takeIf { fresh && !it.curtailed }?.let { pv.nowcastRatio(it.realKw, live.telemetry?.timestamp ?: now) }
+        val nowcast = liveCorrection(pv, live)
         // Inverter SOC when reported, otherwise the resting-voltage estimate (never a guess under load).
         val socQ = live.soc
         val soc = socQ?.value
@@ -738,7 +772,7 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
         runCatching {
             // Radar: the same engine on a clear sky (same calibration/shading/limits) isolates the cloud impact.
             val clear = pvEngine(s, WeatherAwareIrradianceModel(s.location), model)
-            val currentKw = live.telemetry?.pv?.powerW?.takeIf { fresh }?.div(1000.0)
+            val currentKw = live.measuredPvKw
             val radar = withContext(Dispatchers.Default) { PvRadarBuilder(pv, clear, s.system.peakPowerKw).build(now, nowcast, currentKw) }
             val goal = _diagnostics.value.missionGoal
             val mission = withContext(Dispatchers.Default) {
@@ -829,7 +863,7 @@ class EnergyCenterViewModel(app: Application) : AndroidViewModel(app) {
             val model = currentCalibrationModel(now)
             val live = _live.value
             val pv = pvEngine(s, weather, model)
-            val nowcast = _model.value.comparison?.takeIf { live.freshness == Freshness.LIVE && !it.curtailed }?.let { pv.nowcastRatio(it.realKw, live.telemetry?.timestamp ?: now) }
+            val nowcast = liveCorrection(pv, live)
             computeRadarForecast(s, weather, pv, model, now, nowcast)
         }
     }

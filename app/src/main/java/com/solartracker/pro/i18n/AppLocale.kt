@@ -35,7 +35,7 @@ object AppLocale {
     }.getOrNull() ?: AppLanguage.POLISH
 
     fun store(context: Context, language: AppLanguage) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, language.name).commit()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, language.name).apply()
     }
 
     /** Resolves [language] against the device locale: the app ships Polish (default) and English texts. */

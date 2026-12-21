@@ -122,3 +122,13 @@ Współczynnik jest uczony na modelu estymatora (PR) i stosowany tylko w prognoz
   (próbka na początku kroku, błąd rzędu 0,1 %). Moc po cieniu = moc bez cienia × współczynnik, nie ponowne obliczenie elektryczne.
 - Niepewność prognozy (min/max) to heurystyka ∝ (1 − pewność), a nie przedział statystyczny – brak pomiarów, by go skalibrować.
 - Nic w tym środowisku nie było sprawdzone na prawdziwych pomiarach instalacji; testy używają wartości z publikacji i obliczeń ręcznych.
+
+### Korekta krótkoterminowa w Centrum energii
+
+Centrum i Radar porównują moc z falownika z modelem dla czasu każdego odczytu. Z trzech ostatnich
+odczytów w ciągu dwóch minut wyznaczają medianę stosunku pomiaru do modelu. Jeśli próbek jest mniej,
+używają najnowszej poprawnej pary. Brak aktualnego pomiaru, symulacja lub wykryte ograniczenie
+produkcji wyłączają korektę. Wpływ korekty maleje o połowę po około 42 minutach.
+
+Bez historii produkcji od północy model osobno szacuje energię do bieżącej chwili i prognozuje
+pozostałą część dnia. Korekta z bieżącej mocy dotyczy tylko teraźniejszości i przyszłości.

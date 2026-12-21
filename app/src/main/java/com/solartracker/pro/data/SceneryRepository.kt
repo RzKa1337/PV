@@ -39,9 +39,9 @@ class LoadedScenery(val photo: ScenicPhoto, val bitmap: Bitmap)
  *   throws into the UI and never touches PV data.
  */
 class SceneryRepository private constructor(context: Context) {
-    private val app = context.applicationContext
-    private val prefs = app.getSharedPreferences("scenery", Context.MODE_PRIVATE)
-    private val root = File(app.filesDir, "scenery")
+    private val connectivity = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+    private val prefs = context.applicationContext.getSharedPreferences("scenery", Context.MODE_PRIVATE)
+    private val root = File(context.applicationContext.filesDir, "scenery")
     private val photosDir = File(root, "photos")
     private val listsDir = File(root, "lists")
     private val http = UrlConnectionHttpClient(connectTimeoutMs = 8_000, readTimeoutMs = 15_000)
@@ -202,7 +202,7 @@ class SceneryRepository private constructor(context: Context) {
 
     /** Smaller standard thumbnail on metered (mobile) networks. */
     private fun imageUrlForNetwork(url: String): String {
-        val metered = runCatching { (app.getSystemService(ConnectivityManager::class.java)).isActiveNetworkMetered }.getOrDefault(true)
+        val metered = runCatching { connectivity?.isActiveNetworkMetered ?: true }.getOrDefault(true)
         return if (metered) url.replace("/${THUMB_WIDTH}px-", "/${METERED_THUMB_WIDTH}px-") else url
     }
 

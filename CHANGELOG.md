@@ -5,6 +5,11 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/), wersjonowanie 
 
 ## [Unreleased]
 
+## [v0.24.0] - 2026-12-21
+- Pulpit i Na żywo pokazują bieżącą moc z oznaczeniem źródła. Wykres dnia pozwala wybrać godzinę.
+- Poprawiono prognozę od chwili obecnej, obsługę północy, odczyty symulatora, zapis pogody i pobieranie aktualizacji.
+- [Raport audytu](https://github.com/RzKa1337/PV/blob/v0.24.0/docs/AUDYT_2026-12-21.md)
+
 ## [v0.23.0] - 2026-12-21
 ### Poprawki
 - Prognoza produkcji wykorzystuje dane co 15 minut również przy brakach w danych godzinnych.

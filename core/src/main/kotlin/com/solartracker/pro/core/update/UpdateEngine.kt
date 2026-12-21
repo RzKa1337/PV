@@ -46,6 +46,8 @@ class UpdateEngine(
         onProgress: (DownloadProgress) -> Unit = {},
     ): VerifiedDownload {
         downloadDir.mkdirs()
+        github.checkAsset(candidate.checksums)
+        github.checkAsset(candidate.apk)
         val headers = github.assetHeaders(config)
         log.info("Pobieranie sum kontrolnych ${candidate.checksums.name}")
         val sumsFile = File(downloadDir, "${candidate.version}-${Checksums.FILE_NAME}")

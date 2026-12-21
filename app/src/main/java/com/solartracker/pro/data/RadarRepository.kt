@@ -62,8 +62,7 @@ class RadarRepository(context: Context, private val provider: RadarProvider = Ra
                 val (json, snap) = provider.loadRaw()
                 runCatching {
                     dir.mkdirs()
-                    File(dir, "index.json").writeText(json)
-                    File(dir, "index.meta").writeText(snap.fetchedAt.epochSecond.toString())
+                    WeatherCache(dir, "index").write(snap.fetchedAt.epochSecond.toString(), json)
                 }
                 snap
             } else provider.load()
@@ -82,8 +81,8 @@ class RadarRepository(context: Context, private val provider: RadarProvider = Ra
     }
 
     private fun readCache(): RadarSnapshot? = runCatching {
-        val fetched = Instant.ofEpochSecond(File(dir, "index.meta").readText().trim().toLong())
-        RainViewer.parse(File(dir, "index.json").readText(), fetched)
+        val (meta, json) = WeatherCache(dir, "index").read()
+        RainViewer.parse(json, Instant.ofEpochSecond(meta.first().toLong()))
     }.getOrNull()
 
     companion object {

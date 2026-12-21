@@ -81,6 +81,14 @@ class MainViewModelTest {
     }
 
     @Test
+    fun dashboard_projectsAcrossMidnight() = runBlocking {
+        val vm = MainViewModel(settingsRepository = repository, locationRepository = location,
+            zoneProvider = { zone }, clock = { Instant.parse("2026-12-21T22:30:00Z") })
+        val state = withTimeout(10_000) { vm.dashboard.filterNotNull().first() }
+        assertEquals(listOf(0.0, 0.0, 0.0), state.nextHoursKw)
+    }
+
+    @Test
     fun setTilt_updatesDashboardAndComparison() = runBlocking {
         val vm = viewModel()
         vm.setTilt(35.0)

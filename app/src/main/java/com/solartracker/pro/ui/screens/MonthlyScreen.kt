@@ -58,7 +58,7 @@ import java.time.Month
 import com.solartracker.pro.core.weather.ClimateSource
 
 @Composable
-fun MonthlyScreen(state: MonthlyState?, onFaceEquator: ((Double) -> Unit)? = null, modifier: Modifier = Modifier) {
+fun MonthlyScreen(state: MonthlyState?, modifier: Modifier = Modifier, onFaceEquator: ((Double) -> Unit)? = null) {
     if (state == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         return
