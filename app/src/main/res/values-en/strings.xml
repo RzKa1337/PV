@@ -704,9 +704,15 @@
     <string name="mp_ratio">Actual / model</string>
     <string name="mp_factor">Installation factor</string>
     <string name="mp_factor_note">From %1$s days with historical weather. The app does not apply it to forecasts yet – it is information for you.</string>
-    <string name="mp_factor_missing">%1$s more days with historical weather are needed for a factor (%2$s required).</string>
+    <plurals name="mp_factor_missing">
+        <item quantity="one">%1$d more day with historical weather is needed for a factor (%2$d required).</item>
+        <item quantity="other">%1$d more days with historical weather are needed for a factor (%2$d required).</item>
+    </plurals>
     <string name="mp_factor_implausible">The difference is too large to be an ordinary correction. Check the power, tilt and azimuth in Settings and the readings you entered.</string>
-    <string name="mp_other">Other readings (indicative comparison): %1$s days, actual %2$s, model %3$s.</string>
+    <plurals name="mp_other">
+        <item quantity="one">Other readings (indicative comparison): %1$d day, actual %2$s, model %3$s.</item>
+        <item quantity="other">Other readings (indicative comparison): %1$d days, actual %2$s, model %3$s.</item>
+    </plurals>
     <string name="mp_model_limits">The model does not include shading, snow or calibration. Historical weather: Open-Meteo (reanalysis and past forecasts), not an on-site measurement.</string>
     <string name="mp_weather_error">Could not download historical weather. Readings are compared with a typical month or a cloudless sky.</string>
     <string name="mp_basis_weather">weather of that day</string>

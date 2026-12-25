@@ -4,6 +4,11 @@ Wszystkie istotne zmiany w projekcie Solar Tracker PRO.
 Format oparty na [Keep a Changelog](https://keepachangelog.com/), wersjonowanie [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- Poprawna odmiana liczby dni w ręcznych odczytach („brakuje jeszcze 1 dnia”, „1 dzień” zamiast „1 dni”), także po angielsku („1 day”).
+- Wartości z częścią dziesiętną: „8,5 roku” i „około 2,5 dnia autonomii” zamiast „8,5 lat” i „2,5 dni”.
+- Ręczne odczyty bez pogody historycznej liczą doby w strefie czasowej lokalizacji instalacji (z zapisanej prognozy), a nie telefonu.
+- Gałąź główna repozytorium zawiera znów wydania v0.23.0 i v0.24.0 (wcześniej były tylko w znacznikach wydań).
 
 ## [v0.24.0] - 2026-12-21
 - Pulpit i Na żywo pokazują bieżącą moc z oznaczeniem źródła. Wykres dnia pozwala wybrać godzinę.
@@ -11,7 +16,7 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/), wersjonowanie 
 - [Raport audytu](https://github.com/RzKa1337/PV/blob/v0.24.0/docs/AUDYT_2026-12-21.md)
 
 ## [v0.23.0] - 2026-12-21
-### Poprawki
+### Fixed
 - Prognoza produkcji wykorzystuje dane co 15 minut również przy brakach w danych godzinnych.
 - Obliczenia cienia uwzględniają przeszkody przy skrajnych panelach. Straty energii na ekranie zacienienia są przeliczane po zmianie pogody.
 - Po odrzuceniu tokena przez GitHub (HTTP 401) aplikacja ponawia próbę pobrania publicznej aktualizacji bez tokena.

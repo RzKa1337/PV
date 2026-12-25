@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -101,8 +102,10 @@ internal fun ProductionTool(settings: AppSettings) {
         val weather = repository.weather(settings.location, list.minOf { it.from }, list.maxOf { it.to })
         result = withContext(Dispatchers.Default) {
             // Days the archive does not cover fall back to the cached climate (typical month), stated per row.
-            val climate = WeatherRepository(context).cachedOnly(settings.location).climate
-            val estimator = PastDayEstimator(WeatherAwareIrradianceModel(settings.location, weather, climate), system, settings.location, weather?.zone ?: ZoneId.systemDefault())
+            val cached = WeatherRepository(context).cachedOnly(settings.location)
+            // Whole days of the installation's place: zone from the archive answer, else from the cached forecast.
+            val zone = weather?.zone ?: cached.forecast?.zone ?: ZoneId.systemDefault()
+            val estimator = PastDayEstimator(WeatherAwareIrradianceModel(settings.location, weather, cached.climate), system, settings.location, zone)
             val days = HashMap<LocalDate, DayEstimate>()
             ProductionResult(ManualProductionAnalyzer.compare(list, system.peakPowerKw) { d -> days.getOrPut(d) { estimator.estimate(d) } }, weather == null)
         }
@@ -175,11 +178,11 @@ internal fun ProductionTool(settings: AppSettings) {
                     Text(stringResource(R.string.mp_factor_note, (c.weatherBased?.days ?: 0).toString()), style = MaterialTheme.typography.bodySmall)
                 }
                 c.ratioImplausible -> StatusLabel(StatusLevel.WARNING, stringResource(R.string.mp_factor_implausible))
-                else -> Text(stringResource(R.string.mp_factor_missing, c.daysMissingForFactor.toString(), ManualProductionAnalyzer.MIN_DAYS_FOR_FACTOR.toString()),
+                else -> Text(pluralStringResource(R.plurals.mp_factor_missing, c.daysMissingForFactor, c.daysMissingForFactor, ManualProductionAnalyzer.MIN_DAYS_FOR_FACTOR),
                     style = MaterialTheme.typography.bodySmall)
             }
             c.other?.let { o ->
-                Text(stringResource(R.string.mp_other, o.days.toString(), Format.kwh(o.actualKwh), Format.kwh(o.estimatedKwh)), style = MaterialTheme.typography.bodySmall)
+                Text(pluralStringResource(R.plurals.mp_other, o.days, o.days, Format.kwh(o.actualKwh), Format.kwh(o.estimatedKwh)), style = MaterialTheme.typography.bodySmall)
             }
             if (r.weatherMissing) StatusLabel(StatusLevel.WARNING, stringResource(R.string.mp_weather_error), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.mp_model_limits), style = MaterialTheme.typography.bodySmall)

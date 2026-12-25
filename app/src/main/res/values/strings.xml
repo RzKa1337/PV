@@ -326,9 +326,9 @@
     <string name="eco_storage_cost">Koszt magazynowania</string>
     <string name="eco_throughput">Przepływ przez baterię [kWh/rok]</string>
     <string name="eco_upper">Czyste niebo dla %1$s: %2$s kWh/rok — realna produkcja jest niższa (chmury). Wpisz wartość z pomiarów lub kalibracji.</string>
-    <string name="eco_years_value">%1$s lat</string>
+    <string name="eco_years_value">%1$s roku</string>
     <string name="energy_autonomy">Jak długo wytrzyma bateria?</string>
-    <string name="energy_autonomy_days">około %1$s dni autonomii</string>
+    <string name="energy_autonomy_days">około %1$s dnia autonomii</string>
     <string name="energy_autonomy_hours">około %1$s h autonomii</string>
     <string name="energy_autonomy_off">Włącz magazyn energii w Ustawieniach, aby policzyć autonomię.</string>
     <string name="energy_avg_soc">Średni SOC</string>
@@ -386,7 +386,7 @@
     <string name="energy_with">Z baterią</string>
     <string name="energy_without">Bez</string>
     <string name="energy_without_vs_with">Bez baterii vs z baterią</string>
-    <string name="energy_years">%1$s lat</string>
+    <string name="energy_years">%1$s roku</string>
     <string name="es_battery_flow">bateria +%1$s/−%2$s kWh</string>
     <string name="es_confidence_lower">pewność %1$s</string>
     <string name="es_from_now">" (od teraz)"</string>
@@ -705,9 +705,19 @@
     <string name="mp_ratio">Rzeczywista / model</string>
     <string name="mp_factor">Współczynnik instalacji</string>
     <string name="mp_factor_note">Z %1$s dni z pogodą historyczną. Aplikacja na razie nie stosuje go w prognozach – to informacja dla Ciebie.</string>
-    <string name="mp_factor_missing">Do wyznaczenia współczynnika brakuje jeszcze %1$s dni z pogodą historyczną (potrzeba %2$s).</string>
+    <plurals name="mp_factor_missing">
+        <item quantity="one">Do wyznaczenia współczynnika brakuje jeszcze %1$d dnia z pogodą historyczną (potrzeba %2$d).</item>
+        <item quantity="few">Do wyznaczenia współczynnika brakuje jeszcze %1$d dni z pogodą historyczną (potrzeba %2$d).</item>
+        <item quantity="many">Do wyznaczenia współczynnika brakuje jeszcze %1$d dni z pogodą historyczną (potrzeba %2$d).</item>
+        <item quantity="other">Do wyznaczenia współczynnika brakuje jeszcze %1$d dni z pogodą historyczną (potrzeba %2$d).</item>
+    </plurals>
     <string name="mp_factor_implausible">Różnica jest zbyt duża, by była zwykłą korektą. Sprawdź moc, kąt i azymut w Ustawieniach oraz wpisane odczyty.</string>
-    <string name="mp_other">Pozostałe odczyty (porównanie orientacyjne): %1$s dni, rzeczywista %2$s, model %3$s.</string>
+    <plurals name="mp_other">
+        <item quantity="one">Pozostałe odczyty (porównanie orientacyjne): %1$d dzień, rzeczywista %2$s, model %3$s.</item>
+        <item quantity="few">Pozostałe odczyty (porównanie orientacyjne): %1$d dni, rzeczywista %2$s, model %3$s.</item>
+        <item quantity="many">Pozostałe odczyty (porównanie orientacyjne): %1$d dni, rzeczywista %2$s, model %3$s.</item>
+        <item quantity="other">Pozostałe odczyty (porównanie orientacyjne): %1$d dni, rzeczywista %2$s, model %3$s.</item>
+    </plurals>
     <string name="mp_model_limits">Model nie uwzględnia zacienienia, śniegu ani kalibracji. Pogoda historyczna: Open-Meteo (reanaliza i wcześniejsze prognozy), to nie pomiar na miejscu.</string>
     <string name="mp_weather_error">Nie udało się pobrać pogody historycznej. Odczyty są porównane z typowym miesiącem albo bezchmurnym niebem.</string>
     <string name="mp_basis_weather">pogoda tego dnia</string>

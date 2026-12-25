@@ -1,6 +1,6 @@
 # AUTOPILOT STATUS — Solar Tracker PRO
 
-Ostatnia aktualizacja: 2026-10-12 · gałąź `ccr-81f74041-r3omte` · ostatnie wydanie: v0.22.0 · w toku: Anenji Forensic Analyzer v2 (IMPLEMENTED — REAL VALIDATION REQUIRED)
+Ostatnia aktualizacja: 2026-12-25 · gałąź `ccr-81f74041-r3omte` · ostatnie wydanie: v0.24.0 · w toku: poprawki po przeglądzie v0.24.0 (odmiana, strefa czasowa ręcznych odczytów)
 
 ## Audyt repozytorium (faza 0)
 
